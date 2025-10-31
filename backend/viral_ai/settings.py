@@ -66,6 +66,7 @@ MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',  # CORS middleware
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
+    'viral_ai.middleware.CsrfExemptAPIMiddleware',  # Exempt API routes from CSRF
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -189,6 +190,18 @@ CORS_ALLOWED_ORIGINS = env.list(
     ]
 )
 CORS_ALLOW_CREDENTIALS = True
+CORS_EXPOSE_HEADERS = ['Content-Type', 'X-CSRFToken']
+CORS_ALLOW_HEADERS = [
+    'accept',
+    'accept-encoding',
+    'authorization',
+    'content-type',
+    'dnt',
+    'origin',
+    'user-agent',
+    'x-csrftoken',
+    'x-requested-with',
+]
 
 # CSRF Settings for production
 CSRF_TRUSTED_ORIGINS = env.list(
@@ -231,3 +244,19 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 # Site URL for link generation
 SITE_URL = env('SITE_URL', default='https://viral.ai-it.io')
 BASE_URL = SITE_URL
+
+# CSRF Cookie Settings
+CSRF_COOKIE_SECURE = True
+CSRF_COOKIE_DOMAIN = '.ai-it.io'  # Share cookie across subdomains
+CSRF_COOKIE_HTTPONLY = False  # Allow JavaScript to read CSRF token
+CSRF_COOKIE_SAMESITE = 'None'
+CSRF_USE_SESSIONS = False
+CSRF_COOKIE_NAME = 'csrftoken'
+
+# Session Cookie Settings
+SESSION_COOKIE_SECURE = not DEBUG
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+
+# Password Reset Token Timeout (in seconds) - 24 hours
+PASSWORD_RESET_TIMEOUT = 86400  # 24 hours

@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { PlatformPreview } from '@/components/PlatformPreview';
+import { LoadingAnimation, InlineLoadingAnimation } from '@/components/LoadingAnimation';
 import {
   Select,
   SelectContent,
@@ -42,6 +43,8 @@ interface PlatformContent {
   hashtags: string[];
   hook?: string;
   cta?: string;
+  images?: string[];
+  content_type?: string;
   character_count: number;
 }
 
@@ -69,10 +72,9 @@ const platforms = [
 // Platform-specific content types
 const platformContentTypes: Record<string, { value: string; label: string; description: string }[]> = {
   instagram: [
-    { value: 'carousel', label: 'Carousel Post', description: 'Multi-slide educational content' },
+    { value: 'post', label: 'Feed Post', description: 'Single image/video post' },
     { value: 'reel', label: 'Reel', description: 'Short-form video (15-90s)' },
     { value: 'story', label: 'Story', description: 'Ephemeral 24h content' },
-    { value: 'post', label: 'Feed Post', description: 'Single image/video post' },
   ],
   tiktok: [
     { value: 'video', label: 'TikTok Video', description: 'Short-form video (15-60s)' },
@@ -86,7 +88,6 @@ const platformContentTypes: Record<string, { value: string; label: string; descr
   linkedin: [
     { value: 'post', label: 'Text Post', description: 'Professional update' },
     { value: 'article', label: 'Article', description: 'Long-form content' },
-    { value: 'carousel', label: 'Document Carousel', description: 'PDF-style slides' },
   ],
   twitter: [
     { value: 'tweet', label: 'Tweet', description: 'Short text post' },
@@ -127,18 +128,21 @@ const angles = [
 export default function ContentGenerationPage() {
   const [keyword, setKeyword] = useState('');
   const [selectedPlatform, setSelectedPlatform] = useState('instagram');
-  const [contentType, setContentType] = useState('carousel');
+  const [contentType, setContentType] = useState('post');
   const [tone, setTone] = useState('casual');
   const [audienceType, setAudienceType] = useState('general');
   const [angle, setAngle] = useState('listicle');
   const [generationMode, setGenerationMode] = useState<'both' | 'text' | 'image'>('both');
-  const [imageCount, setImageCount] = useState(1);
+  const [imageCount] = useState(1); // Always 1 image
   const [customPrompt, setCustomPrompt] = useState('');
   const [loading, setLoading] = useState(false);
   const [adaptingToPlatform, setAdaptingToPlatform] = useState<string | null>(null);
   const [generatedContent, setGeneratedContent] = useState<GeneratedContent | null>(null);
   const [adaptedContent, setAdaptedContent] = useState<Record<string, GeneratedContent>>({});
   const [copiedText, setCopiedText] = useState<string | null>(null);
+  const [humanizeContent, setHumanizeContent] = useState(true);
+  const [artStyle, setArtStyle] = useState("modern");
+  const [referenceFiles, setReferenceFiles] = useState<File[]>([]);
 
   // Get available content types for selected platform
   const getAvailableContentTypes = () => {
@@ -178,6 +182,8 @@ export default function ContentGenerationPage() {
         generation_mode: generationMode,
         image_count: (generationMode === 'both' || generationMode === 'image') ? imageCount : 0,
         custom_prompt: customPrompt.trim() || undefined,
+        humanize: true,
+        art_style: artStyle,
       });
       setGeneratedContent(response.data);
       setAdaptedContent({}); // Clear previous adaptations
@@ -211,6 +217,8 @@ export default function ContentGenerationPage() {
         generation_mode: generationMode,
         image_count: (generationMode === 'both' || generationMode === 'image') ? imageCount : 0,
         custom_prompt: customPrompt.trim() || undefined,
+        humanize: true,
+        art_style: artStyle,
         adapt_from: selectedPlatform, // Tell backend this is an adaptation
       });
       
@@ -460,19 +468,7 @@ export default function ContentGenerationPage() {
                       <div className="text-xs font-medium">Image Only</div>
                     </button>
                   </div>
-                  {(generationMode === 'both' || generationMode === 'image') && (
-                    <div className="space-y-2">
-                      <Label htmlFor="imageCount">Number of Images</Label>
-                      <Input
-                        id="imageCount"
-                        type="number"
-                        min="1"
-                        max="10"
-                        value={imageCount}
-                        onChange={(e) => setImageCount(parseInt(e.target.value) || 1)}
-                      />
-                    </div>
-                  )}
+
                 </div>
 
                 {/* Brand Guidelines & Custom Instructions */}
@@ -495,6 +491,70 @@ export default function ContentGenerationPage() {
                   <p className="text-xs text-gray-500">
                     Add your brand colors, tone preferences, keywords to include/avoid, or any specific requirements for the AI to follow.
                   </p>
+                </div>
+
+
+                {/* Art Direction Style */}
+                {generationMode !== 'text' && (
+                  <div className="space-y-2">
+                    <Label htmlFor="artStyle">🎨 Art Direction Style</Label>
+                    <Select value={artStyle} onValueChange={setArtStyle}>
+                      <SelectTrigger id="artStyle">
+                        <SelectValue placeholder="Select art style" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="modern">Modern - Contemporary, sleek</SelectItem>
+                        <SelectItem value="minimalistic">Minimalistic - Clean, simple</SelectItem>
+                        <SelectItem value="bold">Bold - Strong, impactful</SelectItem>
+                        <SelectItem value="elegant">Elegant - Sophisticated</SelectItem>
+                        <SelectItem value="playful">Playful - Fun, whimsical</SelectItem>
+                        <SelectItem value="retro">Retro - 1970s-1980s</SelectItem>
+                        <SelectItem value="vintage">Vintage - Classic</SelectItem>
+                        <SelectItem value="pop">Pop Art - Bold, colorful</SelectItem>
+                        <SelectItem value="surprise">✨ Surprise Me!</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-gray-500">Visual style for images</p>
+                  </div>
+                )}
+
+                {/* Reference Upload */}
+                <div className="space-y-2">
+                  <Label htmlFor="reference">📎 Reference Files (Optional)</Label>
+                  <div className="border-2 border-dashed rounded-lg p-4 text-center hover:border-purple-400 transition-colors cursor-pointer">
+                    <input
+                      type="file"
+                      id="reference"
+                      multiple
+                      accept=".pdf,.doc,.docx,.txt,image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        if (e.target.files) {
+                          setReferenceFiles(Array.from(e.target.files));
+                        }
+                      }}
+                    />
+                    <label htmlFor="reference" className="cursor-pointer block">
+                      <FileText className="w-6 h-6 mx-auto mb-2 text-gray-400" />
+                      <p className="text-sm text-gray-600">
+                        {referenceFiles.length > 0 ? `${referenceFiles.length} file(s) selected` : 'Click to upload reference files'}
+                      </p>
+                      <p className="text-xs text-gray-400 mt-1">PDF, DOC, TXT, or images</p>
+                    </label>
+                  </div>
+                  {referenceFiles.length > 0 && (
+                    <div className="space-y-1 mt-2">
+                      {referenceFiles.map((file, idx) => (
+                        <div key={idx} className="flex items-center justify-between text-xs bg-gray-50 p-2 rounded">
+                          <span className="truncate flex-1">{file.name}</span>
+                          <button
+                            className="ml-2 text-gray-500 hover:text-red-500"
+                            onClick={() => setReferenceFiles(referenceFiles.filter((_, i) => i !== idx))}
+                          >×</button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* Generate Button */}
@@ -522,7 +582,16 @@ export default function ContentGenerationPage() {
 
           {/* Results Panel */}
           <div className="lg:col-span-2">
-            {generatedContent ? (
+            {loading ? (
+              <Card>
+                <CardContent className="min-h-[500px] flex items-center justify-center">
+                  <LoadingAnimation 
+                    type="generating" 
+                    message={`Creating ${generationMode === 'both' ? 'content and images' : generationMode === 'text' ? 'content' : 'images'} for ${selectedPlatform}...`}
+                  />
+                </CardContent>
+              </Card>
+            ) : generatedContent ? (
               <div className="space-y-6">
                 {/* Platform Content */}
                 <Card>
@@ -562,7 +631,7 @@ export default function ContentGenerationPage() {
                               caption={platform.caption}
                               hashtags={platform.hashtags || []}
                               hook={platform.hook}
-                              images={generatedContent.images}
+                              images={platform.images || generatedContent.images || []}
                             />
                           </div>
 
@@ -909,41 +978,41 @@ export default function ContentGenerationPage() {
                     <CardHeader>
                       <CardTitle>Adapt to Other Platforms</CardTitle>
                       <CardDescription>
-                        Create optimized versions of this content for other platforms
+                        Repurpose this content for other social media platforms
                       </CardDescription>
                     </CardHeader>
                     <CardContent>
-                      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                        {getOtherPlatforms().map((platform) => {
-                          const Icon = platform.icon;
-                          const isAdapting = adaptingToPlatform === platform.id;
-                          return (
-                            <Button
-                              key={platform.id}
-                              variant="outline"
-                              onClick={() => handleAdaptToPlatform(platform.id)}
-                              disabled={isAdapting}
-                              className="h-auto py-3 flex-col gap-2"
-                            >
-                              {isAdapting ? (
-                                <Loader2 className="h-5 w-5 animate-spin" />
-                              ) : (
-                                <Icon className={`h-5 w-5 ${platform.color}`} />
-                              )}
-                              <span className="text-xs font-medium">
-                                {isAdapting ? 'Adapting...' : `Adapt for ${platform.name}`}
-                              </span>
-                            </Button>
-                          );
-                        })}
-                      </div>
+                      {adaptingToPlatform ? (
+                        <LoadingAnimation 
+                          type="adapting" 
+                          message={`Adapting content for ${platforms.find(p => p.id === adaptingToPlatform)?.name}...`}
+                        />
+                      ) : (
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                          {getOtherPlatforms().map((platform) => {
+                            const Icon = platform.icon;
+                            
+                            return (
+                              <Button
+                                key={platform.id}
+                                variant="outline"
+                                onClick={() => handleAdaptToPlatform(platform.id)}
+                                disabled={loading}
+                                className="h-auto py-4"
+                              >
+                                <Icon className={`mr-2 h-5 w-5 ${platform.color}`} />
+                                {platform.name}
+                              </Button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </CardContent>
                   </Card>
                 )}
-
               </div>
             ) : (
-              <Card className="border-dashed border-2 h-full">
+              <Card>
                 <CardContent className="flex flex-col items-center justify-center py-16">
                   <Sparkles className="h-16 w-16 text-gray-400 mb-4" />
                   <h3 className="text-lg font-semibold text-gray-900 mb-2">
